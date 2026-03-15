@@ -127,7 +127,13 @@ def p_expression_opp(p):
 # from documentation https://ply.readthedocs.io/en/latest/ply.html#:~:text=error%20was%20ok%3A-,def%420p_error(p)%3A,-if%20p%3A
 def p_error(p):
     
-    print("/!\ Syntax error at '%s'" % p.value if p else "Syntax error at EOF")
+    print("/!\\ Syntax error at '%s'" % p.value if p else "Syntax error at EOF")
+    if p and p.value in ('+', '-', '*', '/', '^'):
+        print("Did you forget to include an operand before or after the operator '%s'?" % p.value)
+    if p and p.value in ('(', ')'):
+        print("Did you forget to include a matching parenthesis for '%s'?" % p.value)
+    if p and p.value == '=':
+        print("Some variable names are reserved for functions (sin, cos, log, exp, sqrt) and cannot be assigned to. Did you forget to include a variable name before the '=' operator?")
     print("========================")
 
 
