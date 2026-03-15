@@ -13,6 +13,7 @@ Main features:
 - variables and assignments (`x = 2`, `3 + x`)
 - functions `sin`, `cos`, `log`, `exp`, `sqrt`
 - reserved constant `pi`
+- advanced AST tooling (`:ast`, `:simplify`) with constant folding and algebraic simplifications
 
 Evaluation is based on an AST defined in `arithmetic_expressions.py`, a lexer in `arithmetic_lexer.py`, and a parser in `arithmetic_parser.py`.
 
@@ -21,6 +22,13 @@ Evaluation is based on an AST defined in `arithmetic_expressions.py`, a lexer in
 ```shell
 python main.py
 ```
+
+Inside the REPL:
+
+- `:help` shows all commands
+- `:ast <expr>` prints the parsed AST in prefix form
+- `:simplify <expr>` prints original AST, simplified AST, and evaluated result
+- `:env` prints current variable bindings
 
 ## Acknowledgments
 

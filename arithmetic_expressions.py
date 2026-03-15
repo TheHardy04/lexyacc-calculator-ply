@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 import math
 from numbers import Number
 
+# AST (Abstract Syntax Tree) for arithmetic expressions. This is the internal representation of the expressions that we will manipulate in our calculator.
 
 class AExpr(ABC):
     """ This class is abstract and serves as a superclass for all Arithmetic Expressions
@@ -14,6 +15,14 @@ class AExpr(ABC):
     @abstractmethod
     def __str__(self)-> str:
         pass
+
+    def to_ast(self) -> str:
+        """Return a compact, readable prefix representation of the AST."""
+        return self.__class__.__name__
+
+    def simplify(self) -> "AExpr":
+        """Return a simplified expression (constant folding + algebraic identities)."""
+        return self
 
 
 
@@ -31,6 +40,9 @@ class Litteral(AExpr):
     def __str__(self) -> str:
         return f"{self._value}"
 
+    def to_ast(self) -> str:
+        return f"Lit({self._value})"
+
 
 class BExpr(AExpr):
     """ This class represents the binary expressions and, by inheritance, it is abstract.
@@ -43,6 +55,14 @@ class BExpr(AExpr):
         super().__init__()
         self._left = l
         self._right = r
+
+
+def _is_lit(expr: AExpr, value: Number | None = None) -> bool:
+    if not isinstance(expr, Litteral):
+        return False
+    if value is None:
+        return True
+    return expr._value == value
     
 
 
@@ -59,6 +79,20 @@ class AddExpr(BExpr):
     def __str__(self) -> str:
         return f"({self._left.__str__()} + {self._right.__str__()})"
 
+    def to_ast(self) -> str:
+        return f"Add({self._left.to_ast()},{self._right.to_ast()})"
+
+    def simplify(self) -> AExpr:
+        left = self._left.simplify()
+        right = self._right.simplify()
+        if _is_lit(left, 0):
+            return right
+        if _is_lit(right, 0):
+            return left
+        if _is_lit(left) and _is_lit(right):
+            return Litteral(left._value + right._value)
+        return AddExpr(left, right)
+
 
 class SubExpr(BExpr):
     def eval(self, env: dict[str, Number] | None = None):
@@ -68,6 +102,18 @@ class SubExpr(BExpr):
     
     def __str__(self) -> str:
         return f"({self._left.__str__()} - {self._right.__str__()})"
+
+    def to_ast(self) -> str:
+        return f"Sub({self._left.to_ast()},{self._right.to_ast()})"
+
+    def simplify(self) -> AExpr:
+        left = self._left.simplify()
+        right = self._right.simplify()
+        if _is_lit(right, 0):
+            return left
+        if _is_lit(left) and _is_lit(right):
+            return Litteral(left._value - right._value)
+        return SubExpr(left, right)
 
 
 class MulExpr(BExpr):
@@ -79,6 +125,22 @@ class MulExpr(BExpr):
     def __str__(self) -> str:
         return f"({self._left.__str__()} * {self._right.__str__()})"
 
+    def to_ast(self) -> str:
+        return f"Mul({self._left.to_ast()},{self._right.to_ast()})"
+
+    def simplify(self) -> AExpr:
+        left = self._left.simplify()
+        right = self._right.simplify()
+        if _is_lit(left, 0) or _is_lit(right, 0):
+            return Litteral(0)
+        if _is_lit(left, 1):
+            return right
+        if _is_lit(right, 1):
+            return left
+        if _is_lit(left) and _is_lit(right):
+            return Litteral(left._value * right._value)
+        return MulExpr(left, right)
+
 
 class DivExpr(BExpr):
     def eval(self, env: dict[str, Number] | None = None):
@@ -89,6 +151,20 @@ class DivExpr(BExpr):
     def __str__(self) -> str:
         return f"({self._left.__str__()} / {self._right.__str__()})"
 
+    def to_ast(self) -> str:
+        return f"Div({self._left.to_ast()},{self._right.to_ast()})"
+
+    def simplify(self) -> AExpr:
+        left = self._left.simplify()
+        right = self._right.simplify()
+        if _is_lit(left, 0):
+            return Litteral(0)
+        if _is_lit(right, 1):
+            return left
+        if _is_lit(left) and _is_lit(right):
+            return Litteral(left._value / right._value)
+        return DivExpr(left, right)
+
 
 class PowExpr(BExpr):
     def eval(self, env: dict[str, Number] | None = None):
@@ -98,6 +174,24 @@ class PowExpr(BExpr):
 
     def __str__(self) -> str:
         return f"({self._left.__str__()} ^ {self._right.__str__()})"
+
+    def to_ast(self) -> str:
+        return f"Pow({self._left.to_ast()},{self._right.to_ast()})"
+
+    def simplify(self) -> AExpr:
+        left = self._left.simplify()
+        right = self._right.simplify()
+        if _is_lit(right, 0):
+            return Litteral(1)
+        if _is_lit(right, 1):
+            return left
+        if _is_lit(left, 0):
+            return Litteral(0)
+        if _is_lit(left, 1):
+            return Litteral(1)
+        if _is_lit(left) and _is_lit(right):
+            return Litteral(left._value ** right._value)
+        return PowExpr(left, right)
     
 class UnaryExpr(AExpr):
     def __init__(self, val:AExpr = None) -> None:
@@ -114,6 +208,15 @@ class OppExpr(UnaryExpr):
     def __str__(self) -> str:
         return f"-{self._val.__str__()}"
 
+    def to_ast(self) -> str:
+        return f"Neg({self._val.to_ast()})"
+
+    def simplify(self) -> AExpr:
+        val = self._val.simplify()
+        if _is_lit(val):
+            return Litteral(-val._value)
+        return OppExpr(val)
+
 ## other math functions: sin, cos, log, exp, sqrt because why not? 
 
 class SinExpr(UnaryExpr):
@@ -125,6 +228,15 @@ class SinExpr(UnaryExpr):
     def __str__(self) -> str:
         return f"sin({self._val.__str__()})"
 
+    def to_ast(self) -> str:
+        return f"Sin({self._val.to_ast()})"
+
+    def simplify(self) -> AExpr:
+        val = self._val.simplify()
+        if _is_lit(val):
+            return Litteral(math.sin(val._value))
+        return SinExpr(val)
+
 
 class CosExpr(UnaryExpr):
     def eval(self, env: dict[str, Number] | None = None):
@@ -134,6 +246,15 @@ class CosExpr(UnaryExpr):
 
     def __str__(self) -> str:
         return f"cos({self._val.__str__()})"
+
+    def to_ast(self) -> str:
+        return f"Cos({self._val.to_ast()})"
+
+    def simplify(self) -> AExpr:
+        val = self._val.simplify()
+        if _is_lit(val):
+            return Litteral(math.cos(val._value))
+        return CosExpr(val)
 
 
 class LogExpr(UnaryExpr):
@@ -145,6 +266,15 @@ class LogExpr(UnaryExpr):
     def __str__(self) -> str:
         return f"log({self._val.__str__()})"
 
+    def to_ast(self) -> str:
+        return f"Log({self._val.to_ast()})"
+
+    def simplify(self) -> AExpr:
+        val = self._val.simplify()
+        if _is_lit(val):
+            return Litteral(math.log(val._value))
+        return LogExpr(val)
+
 
 class ExpExpr(UnaryExpr):
     def eval(self, env: dict[str, Number] | None = None):
@@ -155,6 +285,15 @@ class ExpExpr(UnaryExpr):
     def __str__(self) -> str:
         return f"exp({self._val.__str__()})"
 
+    def to_ast(self) -> str:
+        return f"Exp({self._val.to_ast()})"
+
+    def simplify(self) -> AExpr:
+        val = self._val.simplify()
+        if _is_lit(val):
+            return Litteral(math.exp(val._value))
+        return ExpExpr(val)
+
 
 class SqrtExpr(UnaryExpr):
     def eval(self, env: dict[str, Number] | None = None):
@@ -164,6 +303,15 @@ class SqrtExpr(UnaryExpr):
 
     def __str__(self) -> str:
         return f"sqrt({self._val.__str__()})"
+
+    def to_ast(self) -> str:
+        return f"Sqrt({self._val.to_ast()})"
+
+    def simplify(self) -> AExpr:
+        val = self._val.simplify()
+        if _is_lit(val):
+            return Litteral(math.sqrt(val._value))
+        return SqrtExpr(val)
 
 
 # I added the VarExpr and AssignExpr classes to allow for variables and assignment statements.
@@ -182,6 +330,9 @@ class VarExpr(AExpr):
     def __str__(self) -> str:
         return self._name
 
+    def to_ast(self) -> str:
+        return f"Var({self._name})"
+
 
 class AssignExpr(AExpr):
     def __init__(self, name: str, value_expr: AExpr) -> None:
@@ -198,6 +349,12 @@ class AssignExpr(AExpr):
 
     def __str__(self) -> str:
         return f"{self._name} = {self._value_expr.__str__()}"
+
+    def to_ast(self) -> str:
+        return f"Assign({self._name},{self._value_expr.to_ast()})"
+
+    def simplify(self) -> AExpr:
+        return AssignExpr(self._name, self._value_expr.simplify())
 
 
 ## TODO 0: define the object representing the expression (2 + (2 + 2))
