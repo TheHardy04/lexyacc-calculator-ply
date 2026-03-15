@@ -2,6 +2,7 @@
 
 > [!note]
 > This project was developed as part of the Computational Theory course in the ESILV Research Track.
+> For this reason, there is no licence for this repository.
 
 Small Python calculator based on PLY (`lex`/`yacc`).
 
